@@ -1,0 +1,76 @@
+diff -crB hadoop-3.3.6-src/hadoop-hdfs-project/hadoop-hdfs-native-client/src/main/native/libhdfs/exception.c hadoop-3.3.6-src.updated/hadoop-hdfs-project/hadoop-hdfs-native-client/src/main/native/libhdfs/exception.c
+*** hadoop-3.3.6-src/hadoop-hdfs-project/hadoop-hdfs-native-client/src/main/native/libhdfs/exception.c	2023-06-09 18:33:35.000000000 -0500
+--- hadoop-3.3.6-src.updated/hadoop-hdfs-project/hadoop-hdfs-native-client/src/main/native/libhdfs/exception.c	2025-04-29 14:00:17.410333484 -0500
+***************
+*** 189,200 ****
+          if (!rootCause) {
+              fprintf(stderr, "(unable to get root cause for %s)\n", className);
+          } else {
+!             fprintf(stderr, "%s", rootCause);
+          }
+!         if (!stackTrace) {
+!             fprintf(stderr, "(unable to get stack trace for %s)\n", className);
+!         } else {
+!             fprintf(stderr, "%s", stackTrace);
+          }
+      }
+  
+--- 189,213 ----
+          if (!rootCause) {
+              fprintf(stderr, "(unable to get root cause for %s)\n", className);
+          } else {
+! 	    // Trim overly long rootCause message after new-line.
+! 	    const char *newlnIndex = strchr(rootCause, '\n');
+! 	    int displayLen = 80;
+! 	    if (newlnIndex != NULL) {
+! 	        int newLen = (int) (newlnIndex - rootCause);
+! 		if (newLen > 10 && newLen < 200) {
+! 		    // Keep message a reasonable length.
+! 		    displayLen = newLen;
+! 		}
+! 	    }
+!             fprintf(stderr, "%.*s\n", displayLen, rootCause);
+          }
+!         if (!(noPrintFlags & NOSTACK_FILE_NOT_FOUND)) {
+!         // Do not print stack for file not found
+!             if (!stackTrace) {
+!                 fprintf(stderr, "(unable to get stack trace for %s)\n", className);
+!             } else {
+!                 fprintf(stderr, "%s", stackTrace);
+!             }
+          }
+      }
+  
+diff -crB hadoop-3.3.6-src/hadoop-hdfs-project/hadoop-hdfs-native-client/src/main/native/libhdfs/exception.h hadoop-3.3.6-src.updated/hadoop-hdfs-project/hadoop-hdfs-native-client/src/main/native/libhdfs/exception.h
+*** hadoop-3.3.6-src/hadoop-hdfs-project/hadoop-hdfs-native-client/src/main/native/libhdfs/exception.h	2023-06-09 18:33:35.000000000 -0500
+--- hadoop-3.3.6-src.updated/hadoop-hdfs-project/hadoop-hdfs-native-client/src/main/native/libhdfs/exception.h	2025-04-28 16:48:31.465245626 -0500
+***************
+*** 65,70 ****
+--- 65,71 ----
+   */
+  #define PRINT_EXC_ALL                           0x00
+  #define NOPRINT_EXC_FILE_NOT_FOUND              0x01
++ #define NOSTACK_FILE_NOT_FOUND                 0x100
+  #define NOPRINT_EXC_ACCESS_CONTROL              0x02
+  #define NOPRINT_EXC_UNRESOLVED_LINK             0x04
+  #define NOPRINT_EXC_PARENT_NOT_DIRECTORY        0x08
+diff -crB hadoop-3.3.6-src/hadoop-hdfs-project/hadoop-hdfs-native-client/src/main/native/libhdfs/hdfs.c hadoop-3.3.6-src.updated/hadoop-hdfs-project/hadoop-hdfs-native-client/src/main/native/libhdfs/hdfs.c
+*** hadoop-3.3.6-src/hadoop-hdfs-project/hadoop-hdfs-native-client/src/main/native/libhdfs/hdfs.c	2023-06-09 18:33:35.000000000 -0500
+--- hadoop-3.3.6-src.updated/hadoop-hdfs-project/hadoop-hdfs-native-client/src/main/native/libhdfs/hdfs.c	2025-04-28 16:51:02.914581723 -0500
+***************
+*** 1247,1253 ****
+                  jReplication, jBlockSize);
+      }
+      if (jthr) {
+!         ret = printExceptionAndFree(env, jthr, PRINT_EXC_ALL,
+              "hdfsOpenFile(%s): FileSystem#%s(%s)", path, method, signature);
+          goto done;
+      }
+--- 1247,1253 ----
+                  jReplication, jBlockSize);
+      }
+      if (jthr) {
+!         ret = printExceptionAndFree(env, jthr, NOSTACK_FILE_NOT_FOUND,
+              "hdfsOpenFile(%s): FileSystem#%s(%s)", path, method, signature);
+          goto done;
+      }
